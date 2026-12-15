@@ -72,6 +72,12 @@ export const Palette = (props: PaletteProps) => {
               icon="plus"
               width="2em"
               height="2em"
+              // META EDIT - ADDITION - START - CUSTOM_ACCESSORY_ACCESSORIES
+              // An icon-only button's content is a block, so the glyph sits left of centre in a
+              // fixed-width button. Matching the line box to the height centres it both ways.
+              lineHeight="2em"
+              textAlign="center"
+              // META EDIT - ADDITION - END - CUSTOM_ACCESSORY_ACCESSORIES
               {...paletteButtonProps}
               onClick={onClickAddColor}
             />

@@ -277,9 +277,14 @@
 			"dirs" = dirs,
 		)),
 	))
+	// META EDIT - CHANGE - START - CUSTOM_SPRITE_FRAMES
+	// ORIGINAL: var/grid_width = ideal_dims[1]; var/grid_height = ideal_dims[2]
+	// The helper returns list(grid_height, grid_width); reading it the other way round is invisible
+	// for the 1x1/2x2 grids dirs produces but wrong for any frame-counted layout.
 	var/list/ideal_dims = calculate_optimal_icon_grid_dimensions(width, height, dirs)
-	var/grid_width = ideal_dims[1]
-	var/grid_height = ideal_dims[2]
+	var/grid_height = ideal_dims[1]
+	var/grid_width = ideal_dims[2]
+	// META EDIT - CHANGE - END - CUSTOM_SPRITE_FRAMES
 	var/file_width = width * grid_width
 	var/file_height = height * grid_height
 	var/layer_count = length(layers)

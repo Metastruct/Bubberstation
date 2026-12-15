@@ -60,6 +60,12 @@
 	. += "[get_base_icon_state()]"
 	. += "[get_feature_key_for_overlay()]"
 	. += "[sprite_datum.get_special_icon(limb?.owner)]"
+	// META EDIT - ADDITION - START - CUSTOM_ACCESSORY_ACCESSORIES
+	// get_special_icon() stringifies a runtime /icon to "/icon", which is identical for every
+	// player-authored variant, so the cache would collide without the content hash here.
+	if(sprite_datum.custom_source_hash)
+		. += "custom_[sprite_datum.custom_source_hash]"
+	// META EDIT - ADDITION - END - CUSTOM_ACCESSORY_ACCESSORIES
 
 	// MOD overlays on mutant parts
 	if(modsuit_affected && sprite_datum?.mod_overlay_active(limb?.owner))

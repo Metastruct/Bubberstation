@@ -21,6 +21,7 @@ import { SideDropdown } from '../../../bubber_components/SideDropdown'; // BUBBE
 import { CharacterPreview } from '../../common/CharacterPreview';
 import { PageButton } from '../components/PageButton'; // BUBBER EDIT ADDITION
 import { RandomizationButton } from '../components/RandomizationButton';
+import { CustomAccessoryEditButton } from '../CustomAccessoryEditButton'; // META EDIT - ADDITION - CUSTOM_ACCESSORY_ACCESSORIES
 import { features } from '../preferences/features';
 import {
   type FeatureChoicedServerData,
@@ -438,6 +439,11 @@ export function PreferenceList(props: PreferenceListProps) {
                       value={value}
                     />
                   </Stack.Item>
+                  {/* META EDIT - ADDITION - START - CUSTOM_ACCESSORY_ACCESSORIES */}
+                  <Stack.Item>
+                    <CustomAccessoryEditButton featureId={featureId} />
+                  </Stack.Item>
+                  {/* META EDIT - ADDITION - END - CUSTOM_ACCESSORY_ACCESSORIES */}
                 </Stack>
               </LabeledList.Item>
             );

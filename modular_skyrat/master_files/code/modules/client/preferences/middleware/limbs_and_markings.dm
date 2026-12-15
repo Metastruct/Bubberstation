@@ -94,12 +94,15 @@
 	for(var/body_zone in list(BODY_ZONE_L_ARM, BODY_ZONE_R_ARM, BODY_ZONE_L_LEG, BODY_ZONE_R_LEG, BODY_ZONE_CHEST, BODY_ZONE_HEAD))
 		if(body_zone in visited_body_zones)
 			continue
-		// META EDIT - ADDITION - START - HEAD_SHAPE_SKIP_RESET
-		// The Head Shape preference (a separate, non-augment system) already applied its own
-		// look to the head bodypart earlier this pass. Don't wipe it back to species-default here.
-		if(body_zone == BODY_ZONE_HEAD && preferences.read_preference(/datum/preference/toggle/mutant_toggle/head_shape))
+		// META EDIT - CHANGE - START - BODYPART_APPEARANCE
+		// ORIGINAL: (no guard - the reset below ran for every zone)
+		// Bodypart Appearance (a separate, non-augment system) already applied its own look to
+		// this zone earlier in this pass, because the preference loop runs before the middleware
+		// loop. Ask the zone rather than special-casing the head: with six zones, a head-only
+		// guard would silently wipe every arm, leg and torso reskin.
+		if(bodypart_appearance_is_enabled(preferences, body_zone))
 			continue
-		// META EDIT - ADDITION - END - HEAD_SHAPE_SKIP_RESET
+		// META EDIT - CHANGE - END - BODYPART_APPEARANCE
 
 		var/obj/item/bodypart/target_bodypart = target.get_bodypart(body_zone)
 
@@ -293,6 +296,28 @@
 				var/datum/body_marking/marking = GLOB.body_markings[name]
 				if (marking.recommended_species && !(initial(species_type.id) in marking.recommended_species))
 					choices -= name
+		// META EDIT - ADDITION - START - CUSTOM_ACCESSORY_MARKINGS
+		// A player-authored marking is not in `GLOB.body_markings_per_limb`, so it has to be appended
+		// here or it can never be re-selected after switching away from it.
+		//
+		// The dropdown takes an ARRAY of `string | {displayText, value}` - an assoc list (record) is
+		// not accepted and throws `findIndex is not a function` in the UI. Objects are used here so a
+		// `custom:<md5>` marker can show the variant's name instead of the hash while still being the
+		// value that gets stored.
+		var/list/choice_map = list()
+		for (var/choice_name in choices)
+			choice_map += list(list("value" = choice_name, "displayText" = choice_name))
+		var/datum/custom_accessory_library/marking_library = get_custom_accessory_library(preferences.parent?.ckey)
+		if (!isnull(marking_library))
+			// Via the proc, not the define: this file is included before our module, and DM macros are
+			// textual, so `CUSTOM_ACCESSORY_MARKING_PREFIX` is not visible here.
+			var/marking_feature_key = custom_accessory_marking_feature_key(limb)
+			for (var/variant_key in marking_library.index)
+				var/list/variant_entry = marking_library.index[variant_key]
+				if (variant_entry["feature_key"] != marking_feature_key)
+					continue
+				choice_map += list(list("value" = make_custom_accessory_name(variant_key), "displayText" = "(custom) [variant_entry["name"]]"))
+		// META EDIT - ADDITION - END - CUSTOM_ACCESSORY_MARKINGS
 		limbs_data += list(list(
 			"slot" = limb,
 			"name" = limbs_to_process[limb],
@@ -302,7 +327,7 @@
 			"aug_choices" = nice_aug_names[limb],
 			"costs" = costs[AUGMENT_CATEGORY_LIMBS],
 			"markings" = list(
-				"marking_choices" = choices,
+				"marking_choices" = choice_map,
 				"markings_list" = fix_colors_on_markings_to_tgui(preferences.body_markings[limb], limb)
 			),
 		))

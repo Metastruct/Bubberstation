@@ -126,10 +126,23 @@ GLOBAL_LIST_EMPTY(customizable_races)
 	var/robot_organs = HAS_TRAIT(target, TRAIT_ROBOTIC_DNA_ORGANS)
 
 	for(var/key in target.dna.mutant_bodyparts)
-		if(!islist(target.dna.mutant_bodyparts[key]) || !(target.dna.mutant_bodyparts[key][MUTANT_INDEX_NAME] in SSaccessories.sprite_accessories[key]))
+		if(!islist(target.dna.mutant_bodyparts[key]))
 			continue
 
-		var/datum/sprite_accessory/mutant_accessory = SSaccessories.sprite_accessories[key][target.dna.mutant_bodyparts[key][MUTANT_INDEX_NAME]]
+		// META EDIT - ADDITION - START - CUSTOM_ACCESSORY_ACCESSORIES
+		// A player-authored variant is deliberately absent from the stock lists, so it has to be
+		// resolved through the custom-accessory resolver. Without this the part is skipped, the
+		// organ is never (re)created, and the sprite silently vanishes from the character on any
+		// appearance rebuild (species apply, preview refresh, respawn).
+		var/part_name = target.dna.mutant_bodyparts[key][MUTANT_INDEX_NAME]
+		var/datum/sprite_accessory/mutant_accessory
+		if(is_custom_accessory_name(part_name))
+			mutant_accessory = resolve_custom_accessory_for_dna(target.dna, key, part_name)
+		else if(part_name in SSaccessories.sprite_accessories[key])
+			mutant_accessory = SSaccessories.sprite_accessories[key][part_name]
+		else
+			continue
+		// META EDIT - ADDITION - END - CUSTOM_ACCESSORY_ACCESSORIES
 
 		if(mutant_accessory?.factual && mutant_accessory.organ_type)
 			var/obj/item/organ/current_organ = target.get_organ_by_type(mutant_accessory.organ_type)

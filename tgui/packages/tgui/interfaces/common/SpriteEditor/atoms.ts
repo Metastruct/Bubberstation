@@ -55,10 +55,20 @@ export const currentToolAtom = atom<
     const oldTool = get(currentToolInternalAtom);
     if (oldTool !== tool) {
       oldTool?.cancel?.(context);
+      // META EDIT - ADDITION - START - CUSTOM_ACCESSORY_ACCESSORIES
+      // The eyedropper is a momentary tool: remember what to go back to.
+      if (tool.name === tools[2].name && oldTool.name !== tool.name) {
+        set(previousToolAtom, oldTool);
+      }
+      // META EDIT - ADDITION - END - CUSTOM_ACCESSORY_ACCESSORIES
     }
     set(currentToolInternalAtom, tool);
   },
 );
+// META EDIT - ADDITION - START - CUSTOM_ACCESSORY_ACCESSORIES
+/// The tool to return to after a one-off tool (the eyedropper) is used.
+export const previousToolAtom = atom<Tool | undefined>(undefined);
+// META EDIT - ADDITION - END - CUSTOM_ACCESSORY_ACCESSORIES
 export const dirAtom = atom(Dir.SOUTH);
 export const layerAtom = atom(0);
 export const previewLayerAtom = atom<number | undefined>();

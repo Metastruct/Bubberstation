@@ -16,11 +16,18 @@ class PencilTransaction implements LayerTransaction {
   layer: number;
   dir: Dir;
   points: Map<string, [number, number]> = new Map();
+  // META EDIT - ADDITION - START - CUSTOM_ACCESSORY_ACCESSORIES
+  /// Right-click erases, so the stroke is committed as an eraser transaction.
+  erasing: boolean;
+  // META EDIT - ADDITION - END - CUSTOM_ACCESSORY_ACCESSORIES
 
-  constructor(dir: Dir, layer: number, color: string) {
+  constructor(dir: Dir, layer: number, color: string, erasing = false) {
     this.dir = dir;
     this.layer = layer;
     this.color = color;
+    // META EDIT - ADDITION - START - CUSTOM_ACCESSORY_ACCESSORIES
+    this.erasing = erasing;
+    // META EDIT - ADDITION - END - CUSTOM_ACCESSORY_ACCESSORIES
   }
 
   addPoint(x: number, y: number) {
@@ -31,24 +38,41 @@ class PencilTransaction implements LayerTransaction {
 
   getPreviewLayer(layer: StringLayer) {
     const outLayer = copyLayer(layer);
+    // META EDIT - CHANGE - START - CUSTOM_ACCESSORY_ACCESSORIES
+    // ORIGINAL: outLayer[y][x] = this.color;
+    const previewColor = this.erasing ? '#00000000' : this.color;
     this.points.values().forEach(([x, y]) => {
-      outLayer[y][x] = this.color;
+      outLayer[y][x] = previewColor;
     });
+    // META EDIT - CHANGE - END - CUSTOM_ACCESSORY_ACCESSORIES
     return outLayer;
   }
 
   commit() {
+    // META EDIT - CHANGE - START - CUSTOM_ACCESSORY_ACCESSORIES
+    // ORIGINAL: always emitted a "pencil" transaction.
+    // Erasing goes through the eraser transaction so the server clears the pixels outright
+    // rather than blending a transparent colour over them.
     act('spriteEditorCommand', {
       command: 'transaction',
-      transaction: {
-        type: 'pencil',
-        name: 'Pencil',
-        layer: this.layer + 1,
-        dir: `${this.dir}`,
-        color: this.color,
-        points: this.points.values().toArray(),
-      },
+      transaction: this.erasing
+        ? {
+            type: 'eraser',
+            name: 'Eraser',
+            layer: this.layer + 1,
+            dir: `${this.dir}`,
+            points: this.points.values().toArray(),
+          }
+        : {
+            type: 'pencil',
+            name: 'Pencil',
+            layer: this.layer + 1,
+            dir: `${this.dir}`,
+            color: this.color,
+            points: this.points.values().toArray(),
+          },
     });
+    // META EDIT - CHANGE - END - CUSTOM_ACCESSORY_ACCESSORIES
   }
 }
 
@@ -74,12 +98,16 @@ export class Pencil extends Tool {
     } = context;
     const { width, height, layers } = data;
     const [px, py, inBounds] = constrainToIconGrid(x, y, width, height);
-    if (isRightClick) return;
+    // META EDIT - CHANGE - START - CUSTOM_ACCESSORY_ACCESSORIES
+    // ORIGINAL: if (isRightClick) return;
+    // Right-click with the pencil erases, which is what a pixel editor should do.
     this.currentTransaction = new PencilTransaction(
       selectedDir,
       selectedLayer,
       colorToHexString(currentColor),
+      !!isRightClick,
     );
+    // META EDIT - CHANGE - END - CUSTOM_ACCESSORY_ACCESSORIES
     if (inBounds) {
       this.currentTransaction.addPoint(px, py);
     }

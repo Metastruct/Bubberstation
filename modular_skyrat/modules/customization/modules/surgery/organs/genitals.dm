@@ -24,9 +24,25 @@
 /obj/item/organ/genital/proc/get_sprite_size_string()
 	return 0
 
+// META EDIT - ADDITION - START - CUSTOM_ACCESSORY_ACCESSORIES
+/// The state suffix this organ should ask for when its art is player-authored, or null for stock
+/// art. Custom variants bake a fixed set of suffixes (`custom`, `custom_aroused`, ...) instead of
+/// the runtime size/arousal keying, so one artwork covers every size.
+/obj/item/organ/genital/proc/get_custom_state_suffix()
+	if(!islist(custom_accessory_states) || !length(custom_accessory_states))
+		return null
+	if(length(custom_accessory_states) < 2)
+		return custom_accessory_states[1]
+	// Second suffix is the aroused artwork; organs without an arousal concept bake one state.
+	return (aroused == AROUSAL_FULL) ? custom_accessory_states[2] : custom_accessory_states[1]
+
+/// State suffixes of the custom variant currently built for this organ, if any.
+/obj/item/organ/genital/var/list/custom_accessory_states
+// META EDIT - ADDITION - END - CUSTOM_ACCESSORY_ACCESSORIES
+
 //This translates the float size into a sprite string
 /obj/item/organ/genital/proc/update_sprite_suffix()
-	sprite_suffix = "[get_sprite_size_string()]"
+	sprite_suffix = get_custom_state_suffix() || "[get_sprite_size_string()]"
 
 	var/datum/bodypart_overlay/mutant/genital/our_overlay = bodypart_overlay
 
@@ -61,9 +77,28 @@
 
 /obj/item/organ/genital/build_from_dna(datum/dna/DNA, associated_key)
 	. = ..()
-	var/datum/sprite_accessory/genital/accessory = SSaccessories.sprite_accessories[associated_key][DNA.mutant_bodyparts[associated_key][MUTANT_INDEX_NAME]]
+	// META EDIT - CHANGE - START - CUSTOM_ACCESSORY_ACCESSORIES
+	// ORIGINAL: var/datum/sprite_accessory/genital/accessory = SSaccessories.sprite_accessories[associated_key][DNA.mutant_bodyparts[associated_key][MUTANT_INDEX_NAME]]
+	// A player-authored variant is not in the stock list, so resolve the marker through the
+	// custom-accessory resolver first. Stock names still go through the plain lookup.
+	var/requested_accessory = DNA.mutant_bodyparts[associated_key][MUTANT_INDEX_NAME]
+	var/datum/sprite_accessory/genital/accessory
+	if(is_custom_accessory_name(requested_accessory))
+		accessory = resolve_custom_accessory_for_dna(DNA, associated_key, requested_accessory)
+	else
+		accessory = SSaccessories.sprite_accessories[associated_key][requested_accessory]
+	if(isnull(accessory))
+		// Same fallback the mutant bodypart overlays use: degrade to the stock default rather
+		// than runtiming on a null accessory.
+		accessory = SSaccessories.sprite_accessories[associated_key]?[SPRITE_ACCESSORY_NONE]
+	if(isnull(accessory))
+		return
+	// META EDIT - CHANGE - END - CUSTOM_ACCESSORY_ACCESSORIES
 	genital_name = accessory.name
 	genital_type = accessory.icon_state
+	// META EDIT - ADDITION - START - CUSTOM_ACCESSORY_ACCESSORIES
+	custom_accessory_states = islist(accessory.custom_state_suffixes) ? accessory.custom_state_suffixes.Copy() : null
+	// META EDIT - ADDITION - END - CUSTOM_ACCESSORY_ACCESSORIES
 	build_from_accessory(accessory, DNA)
 	update_sprite_suffix()
 
@@ -152,6 +187,23 @@
 	layers = list(EXTERNAL_FRONT = PENIS_LAYER_FRONT, EXTERNAL_BEHIND = BODY_BEHIND_LAYER)
 	layer_offset = PENIS_LAYER_OFFSET
 	layer_offset = ENTIRE_BODY
+
+// META EDIT - ADDITION - START - CUSTOM_ACCESSORY_ACCESSORIES
+/// Custom penises bake three states: normal, aroused, sheathed. Stock art hides the penis inside a
+/// sheath or slit by selecting a different state name; a fixed suffix set has to make that choice
+/// explicitly, or the penis would draw through the sheath.
+/obj/item/organ/genital/penis/get_custom_state_suffix()
+	var/list/states = custom_accessory_states
+	if(!islist(states) || !length(states))
+		return null
+	if(aroused == AROUSAL_FULL)
+		return states[2] || states[1]
+	// Partially aroused and sheathed still pokes out, which is the normal artwork (stock draws a
+	// smaller "poking out" state there; one artwork cannot shrink itself).
+	if(sheath != SHEATH_NONE && aroused != AROUSAL_PARTIAL)
+		return states[3] || states[1]
+	return states[1]
+// META EDIT - ADDITION - END - CUSTOM_ACCESSORY_ACCESSORIES
 
 /obj/item/organ/genital/penis/get_description_string(datum/sprite_accessory/genital/gas)
 	var/returned_string = ""

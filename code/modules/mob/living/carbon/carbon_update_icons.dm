@@ -492,6 +492,14 @@
 	if(limb_alpha != 255)
 		. += "alpha_[limb_alpha]"
 	// BUBBER EDIT ADDITION END
+	// META EDIT - ADDITION - START - CUSTOM_ACCESSORY_BODYPARTS
+	// Player-drawn bodypart art is not part of `generate_icon_key()`'s inputs: it swaps the base
+	// image for one resolved from DNA, so without its content hash here every repaint would keep
+	// serving the previously cached limb (the cache has no eviction of its own).
+	var/datum/sprite_accessory/custom_bodypart = custom_bodypart_appearance_datum(owner, body_zone)
+	if(istext(custom_bodypart?.custom_source_hash))
+		. += "custom_[custom_bodypart.custom_source_hash]"
+	// META EDIT - ADDITION - END - CUSTOM_ACCESSORY_BODYPARTS
 	for(var/datum/bodypart_overlay/overlay as anything in bodypart_overlays)
 		if(overlay.can_draw_on_bodypart(src, owner))
 			. += overlay.icon_render_key(src)

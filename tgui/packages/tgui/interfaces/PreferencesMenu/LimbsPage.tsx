@@ -87,6 +87,41 @@ export const Markings = (props) => {
                 E
               </Button>
             </Stack.Item>
+            {/* META EDIT - ADDITION - START - CUSTOM_ACCESSORY_MARKINGS */}
+            {/* The same "edit what I have selected" affordance the mutant-part rows have, sat
+                beside `E` because that is where a marking's own look is decided. Markings are not
+                a preference, so this cannot reuse CustomAccessoryEditButton: it reports the
+                marking's own seed and goes through `createCustomMarking`, which splices the
+                variant into this limb's marking list instead of a savefile key. */}
+            <Stack.Item>
+              <Button
+                height="22px"
+                lineHeight="22px"
+                color={marking.name.startsWith('custom:') ? 'green' : undefined}
+                icon={marking.name.startsWith('custom:') ? 'pencil' : 'palette'}
+                tooltip={
+                  marking.name.startsWith('custom:')
+                    ? 'Open this marking in the sprite editor'
+                    : 'Draw your own version of this marking'
+                }
+                tooltipPosition="top"
+                onClick={() => {
+                  if (marking.name.startsWith('custom:')) {
+                    act('editCustomAccessory', {
+                      key: marking.name.slice('custom:'.length),
+                    });
+                    return;
+                  }
+                  act('createCustomMarking', {
+                    feature: `body_marking_${props.limb.slot}`,
+                    limb_slot: props.limb.slot,
+                    seed: marking.name,
+                    name: `${marking.name} (custom)`,
+                  });
+                }}
+              />
+            </Stack.Item>
+            {/* META EDIT - ADDITION - END - CUSTOM_ACCESSORY_MARKINGS */}
             <Stack.Item>
               <Button
                 color="bad"

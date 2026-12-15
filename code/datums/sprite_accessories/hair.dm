@@ -41,7 +41,15 @@ GLOBAL_LIST_EMPTY(blended_hair_icons_cache)
 /// Retrieve the base hair icon with all hair appendeges blended in, with hair masks applied, from the cache, or generate it if it doesn't exist
 /datum/sprite_accessory/hair/proc/getCachedIcon(list/hair_masks)
 	var/icon/cachedIcon
+	// META EDIT - CHANGE - START - CUSTOM_ACCESSORY_ACCESSORIES
+	// ORIGINAL: var/joinedMasks = LAZYLEN(hair_masks) ? jointext(hair_masks, ",") : ""
+	// Player-authored styles are instances of a stock subtype, so the type path cannot identify
+	// their art - one custom variant's blended icon would be served to every other variant of the
+	// same subtype. Fold the content hash into the cache key.
 	var/joinedMasks = LAZYLEN(hair_masks) ? jointext(hair_masks, ",") : ""
+	if(custom_source_hash)
+		joinedMasks = "[custom_source_hash]|[joinedMasks]"
+	// META EDIT - CHANGE - END - CUSTOM_ACCESSORY_ACCESSORIES
 	var/list/masks_to_icons = GLOB.blended_hair_icons_cache[type]
 	if(!masks_to_icons)
 		GLOB.blended_hair_icons_cache[type] = list()
@@ -100,6 +108,8 @@ GLOBAL_LIST_EMPTY(blended_hair_icons_cache)
 					var/icon/appendage_icon = icon(icon, appendage_icon_state)
 					cachedIcon.Blend(appendage_icon, ICON_OVERLAY)
 		// set cache
+		if(!islist(GLOB.blended_hair_icons_cache[type]))
+			GLOB.blended_hair_icons_cache[type] = list()
 		GLOB.blended_hair_icons_cache[type][joinedMasks] = cachedIcon
 	return cachedIcon
 
