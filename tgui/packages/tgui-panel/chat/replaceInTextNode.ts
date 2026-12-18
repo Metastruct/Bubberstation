@@ -192,8 +192,194 @@ export function highlightNode(
 const URL_REGEX =
   /(?:(?:https?:\/\/)|(?:www\.))(?:[^ ]*?\.[^ ]*?)+[-A-Za-z0-9+&@#/%?=~_|$!:,.;(){}]+/gi;
 
-// META EDIT - ADDITION - START - CHAT_IMAGE_EMBED
-const IMAGE_URL_REGEX = /\.(png|jpe?g|gif|webp|bmp|svg)(\?\S*)?$/i;
+// META EDIT - ADDITION - START - CHAT_MEDIA_EMBED
+type MediaKind = 'image' | 'video' | 'audio';
+
+const MEDIA_KIND_ORDER: MediaKind[] = ['image', 'video', 'audio'];
+
+const MEDIA_EXT_REGEXES: Record<MediaKind, RegExp> = {
+  image: /\.(png|jpe?g|gif|webp|bmp|svg)(\?\S*)?$/i,
+  video: /\.(mp4|webm|ogv|mov|m4v)(\?\S*)?$/i,
+  audio: /\.(mp3|ogg|oga|wav|flac|m4a|opus)(\?\S*)?$/i,
+};
+
+/**
+ * Determines which kind of media a link points to from its file
+ * extension, ignoring any fragment anchor ("a.png#t=10" still counts
+ * as an image). Returns null when the link does not look like media.
+ */
+function getMediaKind(url: string): MediaKind | null {
+  const path = url.split('#')[0];
+  for (const kind of MEDIA_KIND_ORDER) {
+    if (MEDIA_EXT_REGEXES[kind].test(path)) {
+      return kind;
+    }
+  }
+  return null;
+}
+// META EDIT - ADDITION - END
+
+// META EDIT - ADDITION - START - CHAT_SOCIAL_EMBED
+type SocialService = 'youtube' | 'twitter' | 'instagram' | 'tiktok';
+
+type SocialEmbed = {
+  service: SocialService;
+  url: string;
+};
+
+/**
+ * Rewrites a recognized social link to the provider's own iframe-able
+ * embed endpoint, or returns null when the link is not one we know.
+ * Only provider-owned endpoints are ever embedded.
+ */
+export function getSocialEmbed(url: string): SocialEmbed | null {
+  const parsed = parseLinkUrl(url);
+  if (!parsed) {
+    return null;
+  }
+  return (
+    youtubeEmbed(parsed) ??
+    tweetEmbed(parsed) ??
+    instagramEmbed(parsed) ??
+    tiktokEmbed(parsed)
+  );
+}
+
+/** The linkifier also matches scheme-less "www." links, so retry those. */
+function parseLinkUrl(url: string): URL | null {
+  try {
+    return new URL(url);
+  } catch {
+    try {
+      return new URL(`https://${url}`);
+    } catch {
+      return null;
+    }
+  }
+}
+
+function youtubeEmbed(parsed: URL): SocialEmbed | null {
+  const host = parsed.hostname;
+  if (
+    host !== 'youtu.be' &&
+    ![
+      'youtube.com',
+      'www.youtube.com',
+      'm.youtube.com',
+      'music.youtube.com',
+    ].includes(host)
+  ) {
+    return null;
+  }
+
+  const watchId = parsed.searchParams.get('v');
+  if (watchId) {
+    return {
+      service: 'youtube',
+      url: `https://www.youtube.com/embed/${encodeURIComponent(watchId)}`,
+    };
+  }
+
+  const pathId = /^\/(?:shorts|embed|live)\/([\w-]{11})(?:[/?]|$)/.exec(
+    parsed.pathname,
+  );
+  if (pathId) {
+    return {
+      service: 'youtube',
+      url: `https://www.youtube.com/embed/${pathId[1]}`,
+    };
+  }
+
+  if (host === 'youtu.be') {
+    const shortId = /^\/([\w-]{11})(?:[/?]|$)/.exec(parsed.pathname);
+    if (shortId) {
+      return {
+        service: 'youtube',
+        url: `https://www.youtube.com/embed/${shortId[1]}`,
+      };
+    }
+  }
+
+  return null;
+}
+
+function tweetEmbed(parsed: URL): SocialEmbed | null {
+  const host = parsed.hostname;
+  if (
+    ![
+      'twitter.com',
+      'www.twitter.com',
+      'mobile.twitter.com',
+      'x.com',
+      'www.x.com',
+      'mobile.x.com',
+    ].includes(host)
+  ) {
+    return null;
+  }
+
+  const statusId = /\/status\/(\d+)/.exec(parsed.pathname);
+  if (!statusId) {
+    return null;
+  }
+
+  return {
+    service: 'twitter',
+    url: `https://platform.twitter.com/embed/Tweet.html?id=${statusId[1]}`,
+  };
+}
+
+function instagramEmbed(parsed: URL): SocialEmbed | null {
+  const host = parsed.hostname;
+  if (
+    !['instagram.com', 'www.instagram.com', 'lm.instagram.com'].includes(host)
+  ) {
+    return null;
+  }
+
+  const post = /^\/(p|reel)\/([\w-]+)(?:[/?]|$)/.exec(parsed.pathname);
+  if (!post) {
+    return null;
+  }
+
+  return {
+    service: 'instagram',
+    url: `https://www.instagram.com/${post[1]}/${post[2]}/embed/`,
+  };
+}
+
+function tiktokEmbed(parsed: URL): SocialEmbed | null {
+  const host = parsed.hostname;
+  if (!['tiktok.com', 'www.tiktok.com', 'vm.tiktok.com'].includes(host)) {
+    return null;
+  }
+
+  const videoId = /^\/@[\w.-]+\/(?:video|photo)\/(\d+)(?:[/?]|$)/.exec(
+    parsed.pathname,
+  );
+  if (!videoId) {
+    return null;
+  }
+
+  return {
+    service: 'tiktok',
+    url: `https://www.tiktok.com/embed/v2/${videoId[1]}`,
+  };
+}
+
+/**
+ * Renders a social embed in an iframe. There is no reliable
+ * cross-origin failure signal for iframes, so the frame is shown as
+ * it loads.
+ */
+function loadSocialEmbed(frame: HTMLDivElement, embed: SocialEmbed) {
+  const iframe = document.createElement('iframe');
+  iframe.src = embed.url;
+  iframe.setAttribute('scrolling', 'no');
+  iframe.className = `chat_embed_${embed.service}`;
+  iframe.allow = 'fullscreen; encrypted-media; picture-in-picture; web-share';
+  frame.appendChild(iframe);
+}
 // META EDIT - ADDITION - END
 
 /**
@@ -215,29 +401,97 @@ export function linkifyNode(node: Node): number {
   return n;
 }
 
-// META EDIT - ADDITION - START - CHAT_IMAGE_EMBED
+// META EDIT - ADDITION - START - CHAT_MEDIA_EMBED
 /**
- * Toggles the inline embed of an image link, lazily loading the
- * image on first expand so it is never fetched until the user opts in.
+ * Toggles the inline embed of a link, loading it on first expand so
+ * it is never fetched until the user opts in. Recognized social links
+ * embed the provider's own player in an iframe; every other link tries
+ * the kind guessed from the URL first, with the other kinds following
+ * on failure.
  */
-function toggleImageEmbed(url: string, btn: HTMLButtonElement, frame: HTMLDivElement) {
-  const expanded = frame.classList.toggle('chat_image_embed_frame--expanded');
-  if (expanded && !frame.firstChild) {
-    const img = document.createElement('img');
-    img.referrerPolicy = 'no-referrer';
-    img.addEventListener('error', () => {
-      frame.classList.add('chat_image_embed_frame--error');
-      frame.textContent = 'Failed to load image';
+function toggleMediaEmbed(
+  url: string,
+  btn: HTMLButtonElement,
+  frame: HTMLDivElement,
+) {
+  const expanded = frame.classList.toggle('chat_embed_frame--expanded');
+  if (expanded) {
+    if (!frame.firstChild) {
+      const socialEmbed = getSocialEmbed(url);
+      if (socialEmbed) {
+        loadSocialEmbed(frame, socialEmbed);
+      } else {
+        loadMedia(frame, url, getMediaKind(url) ?? 'image');
+      }
+    }
+  } else {
+    frame.querySelectorAll('video, audio').forEach((media) => {
+      (media as HTMLMediaElement).pause();
     });
-    img.src = url;
-    frame.appendChild(img);
+    frame.querySelectorAll('iframe').forEach((iframe) => {
+      iframe.remove();
+    });
   }
   btn.textContent = expanded ? '▾' : '▸';
-  btn.title = expanded ? 'Collapse image' : 'Expand image';
+  btn.title = expanded ? 'Collapse media' : 'Expand media';
+}
+
+/**
+ * Tries to embed `url` as `kind`, falling back to the other media
+ * kinds when it fails to load. A kind that fails is removed again,
+ * and when all kinds fail an error state is shown.
+ */
+function loadMedia(frame: HTMLDivElement, url: string, kind: MediaKind) {
+  const queue: MediaKind[] = [
+    kind,
+    ...MEDIA_KIND_ORDER.filter((other) => other !== kind),
+  ];
+
+  const tryKind = () => {
+    const current = queue.shift();
+    if (!current) {
+      frame.classList.add('chat_embed_frame--error');
+      frame.textContent = 'Failed to load media';
+    } else {
+      let element: HTMLImageElement | HTMLVideoElement | HTMLAudioElement;
+      if (current === 'image') {
+        const img = document.createElement('img');
+        img.referrerPolicy = 'no-referrer';
+        img.addEventListener(
+          'error',
+          () => {
+            img.remove();
+            tryKind();
+          },
+          { once: true },
+        );
+        img.src = url;
+        element = img;
+      } else {
+        const media = document.createElement(current);
+        media.setAttribute('referrerpolicy', 'no-referrer');
+        media.controls = true;
+        media.preload = 'metadata';
+        media.addEventListener(
+          'error',
+          () => {
+            media.remove();
+            tryKind();
+          },
+          { once: true },
+        );
+        media.src = url;
+        element = media;
+      }
+      frame.appendChild(element);
+    }
+  };
+
+  tryKind();
 }
 // META EDIT - ADDITION - END
 
-// META EDIT - CHANGE - START - CHAT_IMAGE_EMBED
+// META EDIT - CHANGE - START - CHAT_MEDIA_EMBED
 // ORIGINAL:
 // const linkifyTextNode = replaceInTextNode(URL_REGEX, null, (text) => {
 //   const node = document.createElement('a');
@@ -250,25 +504,21 @@ function createLinkNode(text: string): Node {
   linkNode.href = text;
   linkNode.textContent = text;
 
-  if (!IMAGE_URL_REGEX.test(text)) {
-    return linkNode;
-  }
-
   const fragment = document.createDocumentFragment();
   fragment.appendChild(linkNode);
 
   const btn = document.createElement('button');
   btn.type = 'button';
-  btn.className = 'chat_image_embed_btn';
+  btn.className = 'chat_embed_btn';
   btn.textContent = '▸';
-  btn.title = 'Expand image';
+  btn.title = 'Expand media';
   fragment.appendChild(btn);
 
   const frame = document.createElement('div');
-  frame.className = 'chat_image_embed_frame';
+  frame.className = 'chat_embed_frame';
   fragment.appendChild(frame);
 
-  btn.addEventListener('click', () => toggleImageEmbed(text, btn, frame));
+  btn.addEventListener('click', () => toggleMediaEmbed(text, btn, frame));
 
   return fragment;
 }

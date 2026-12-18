@@ -1139,8 +1139,8 @@ h2.alert {
   overflow: visible;
 }
 
-// META EDIT - ADDITION - START - CHAT_IMAGE_EMBED
-.chat_image_embed_btn {
+// META EDIT - ADDITION - START - CHAT_MEDIA_EMBED
+.chat_embed_btn {
   margin-left: 4px;
   padding: 0 4px;
   font-size: 0.9em;
@@ -1152,11 +1152,11 @@ h2.alert {
   cursor: pointer;
 }
 
-.chat_image_embed_btn:hover {
+.chat_embed_btn:hover {
   background: hsla(220, 75%, 25%, 0.1);
 }
 
-.chat_image_embed_frame {
+.chat_embed_frame {
   display: none;
   max-width: min(400px, 100%);
   margin: 4px 0;
@@ -1168,14 +1168,42 @@ h2.alert {
   border-radius: 4px;
 }
 
-.chat_image_embed_frame--expanded {
+.chat_embed_frame--expanded {
   display: inline-flex;
 }
 
-.chat_image_embed_frame img {
+.chat_embed_frame img {
   max-width: 100%;
   max-height: 400px;
   object-fit: contain;
+}
+
+.chat_embed_frame video {
+  max-width: 100%;
+  max-height: 400px;
+}
+
+.chat_embed_frame audio {
+  max-width: 100%;
+}
+
+.chat_embed_frame--error {
+  color: hsl(0, 60%, 45%);
+}
+
+.chat_embed_frame iframe {
+  width: 100%;
+  border: 0;
+}
+
+.chat_embed_frame iframe.chat_embed_youtube {
+  aspect-ratio: 16 / 9;
+}
+
+.chat_embed_frame iframe.chat_embed_twitter,
+.chat_embed_frame iframe.chat_embed_instagram,
+.chat_embed_frame iframe.chat_embed_tiktok {
+  height: 400px;
 }
 // META EDIT - ADDITION - END
 
