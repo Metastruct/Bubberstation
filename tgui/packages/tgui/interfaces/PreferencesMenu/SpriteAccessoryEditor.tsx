@@ -527,6 +527,29 @@ export const SpriteAccessoryEditor = (props: {
                       </Stack.Item>
                     ))}
                   </Stack>
+                  {/* Mirroring is a direction operation, so it lives with the direction buttons
+                      rather than among the paint tools. */}
+                  <Stack mt={0.5} justify="center">
+                    <Stack.Item>
+                      <Button
+                        icon="arrows-alt"
+                        disabled={
+                          (dirs as number) < 4 ||
+                          (selectedDir !== Dir.WEST && selectedDir !== Dir.EAST)
+                        }
+                        onClick={() => act('mirrorCustomAccessoryDirs', { dir: selectedDir })}
+                        tooltip={
+                          selectedDir === Dir.WEST
+                            ? 'Copy the west view onto east, flipped'
+                            : selectedDir === Dir.EAST
+                              ? 'Copy the east view onto west, flipped'
+                              : 'Select the west or east view to mirror it across'
+                        }
+                      >
+                        Mirror W ↔ E
+                      </Button>
+                    </Stack.Item>
+                  </Stack>
                 </Section>
               </Stack.Item>
 

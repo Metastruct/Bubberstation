@@ -297,6 +297,7 @@ GLOBAL_DATUM_INIT(custom_accessory_name_bad_chars, /regex, regex("\[<>&\"']", "g
 		"dismissCustomAccessoryMessage" = PROC_REF(dismiss_feedback),
 		"refreshCustomAccessoryPreview" = PROC_REF(refresh_preview),
 		"setCustomAccessoryPreviewDir" = PROC_REF(set_preview_dir),
+		"mirrorCustomAccessoryDirs" = PROC_REF(mirror_dirs),
 		"setCustomAccessoryColorSlots" = PROC_REF(set_colour_slots),
 		"resizeCustomAccessoryCanvas" = PROC_REF(resize_canvas),
 		// Animation: the editor authors one frame at a time (see custom_accessory_editor.dm).

@@ -638,6 +638,57 @@
 	view.setDir(new_dir)
 	return TRUE
 
+/// Horizontally mirror one frame of pixel data.
+///
+/// Every row is reversed, so a pixel at column x lands on `width + 1 - x`. That trailing
+/// "+ 1" is the whole trick: mirroring without it shifts the result by a single pixel and
+/// reads index 0 for the last column. Row order is untouched - this mirrors left to right.
+/proc/custom_accessory_flip_frame(list/frame)
+	if(!islist(frame))
+		return null
+	var/list/flipped = list()
+	for(var/y in 1 to length(frame))
+		var/list/row = frame[y]
+		if(!islist(row))
+			flipped += list(null)
+			continue
+		var/row_length = length(row)
+		var/list/new_row = list()
+		for(var/x in 1 to row_length)
+			new_row += row[row_length + 1 - x]
+		flipped += list(new_row)
+	return flipped
+
+/// Copy the direction being viewed onto its opposite with a horizontal flip: west becomes
+/// east's art and east becomes west's. Only the target direction is replaced, so drawing one
+/// side and mirroring it never destroys the work in progress. Not undoable - the workspace
+/// history only covers single-direction strokes.
+/datum/preference_middleware/custom_accessories/proc/mirror_dirs(list/params, mob/user)
+	if(isnull(editing_workspace) || isnull(editing_document))
+		return FALSE
+	var/source_dir = text2num(params["dir"])
+	var/target_dir
+	if(source_dir == WEST)
+		target_dir = EAST
+	else if(source_dir == EAST)
+		target_dir = WEST
+	else
+		return set_feedback("Only the west and east views can be mirrored onto each other.")
+	if(!(source_dir in custom_accessory_dirs(editing_document.dirs)))
+		return set_feedback("That sprite does not have a west or east view to mirror.")
+	for(var/list/layer in editing_workspace.layers)
+		var/list/source = layer["data"]["[source_dir]"]
+		if(!islist(source))
+			continue
+		layer["data"]["[target_dir]"] = custom_accessory_flip_frame(source)
+	if(!sync_workspace_to_document())
+		return set_feedback("Could not read the editor contents.")
+	// The preview only exists while the preferences menu is open; the mirror itself is already
+	// committed to the document by this point.
+	if(!isnull(preferences?.character_preview_view))
+		preview_unsaved_edits()
+	return TRUE
+
 /// Close without saving (action handler).
 /datum/preference_middleware/custom_accessories/proc/close_editor(list/params, mob/user)
 	var/datum/custom_accessory_document/document = editing_document

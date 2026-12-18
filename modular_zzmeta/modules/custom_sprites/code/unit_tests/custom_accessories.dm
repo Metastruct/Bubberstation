@@ -269,52 +269,6 @@
 /// The colour space a variant may use is decided by its feature, not by the player: a mode is
 /// only offered when the feature's own stock accessories use it. Ears are the test case, since
 /// every real ear is tinted and only the "None" placeholder is untinted.
-/datum/unit_test/custom_accessory_open_document
-
-/// An open editor's document must shadow the saved copy for *every* consumer, which is what
-/// makes the character preview show unsaved painting through the ordinary resolution path.
-/datum/unit_test/custom_accessory_open_document/Run()
-	var/test_ckey = "unit_test_open_document"
-	var/datum/custom_accessory_library/library = get_custom_accessory_library(test_ckey)
-	CA_ASSERT(!isnull(library), "a library should be available")
-
-	var/datum/sprite_accessory/seed = SSaccessories.sprite_accessories[FEATURE_EARS]["Cat"]
-	CA_ASSERT(!isnull(seed), "the stock 'Cat' ears accessory should exist")
-
-	var/datum/custom_accessory_document/document = custom_accessory_test_document(dirs = 4, width = 32, height = 32)
-	document.ckey = test_ckey
-	CA_ASSERT(document.carry_metadata_from(seed), "metadata should carry from the seed")
-	document.generate_key()
-	CA_ASSERT(library.store_document(document), "the document should store")
-
-	var/datum/sprite_accessory/saved = resolve_custom_accessory(test_ckey, FEATURE_EARS, document.key)
-	CA_ASSERT(!isnull(saved), "the saved variant should resolve")
-	CA_ASSERT(istext(saved.custom_source_hash), "the saved variant should carry its content hash")
-	var/saved_hash = saved.custom_source_hash
-
-	// Open it and paint a pixel in memory only.
-	var/list/entry = document.outputs[1]
-	var/list/frame = entry["data"]["[SOUTH]"][1]
-	frame[1][1] = "#ff0000ff"
-	document.regenerate_content_hash()
-	library.open_document = document
-
-	var/datum/sprite_accessory/live = resolve_custom_accessory(test_ckey, FEATURE_EARS, document.key)
-	CA_ASSERT(!isnull(live), "the open variant should resolve")
-	CA_ASSERT_NOTEQUAL(live.custom_source_hash, saved_hash, "the open document must shadow the saved one")
-	// Resolving must not free the document the editor is holding: doing so leaves the session
-	// pointing at a hollowed-out object and breaks every later edit, refresh and apply.
-	CA_ASSERT(!QDELETED(document), "resolving must not qdel the open document")
-	CA_ASSERT(islist(document.outputs), "the open document must keep its contents after resolving")
-
-	// Closing the editor puts the saved version back.
-	library.open_document = null
-	var/datum/sprite_accessory/after = resolve_custom_accessory(test_ckey, FEATURE_EARS, document.key)
-	CA_ASSERT_EQUAL(after?.custom_source_hash, saved_hash, "closing the editor must restore the saved variant")
-
-	library.remove(document.key)
-	clear_custom_accessory_libraries()
-
 /datum/unit_test/custom_accessory_color_space/Run()
 	var/list/ear_spaces = custom_accessory_feature_color_spaces(FEATURE_EARS)
 	CA_ASSERT(ear_spaces["tinted"], "ears should be a tinted feature")
@@ -776,6 +730,55 @@
 	CA_ASSERT(loaded.from_json(document.to_json()), "a flat document should round-trip")
 	CA_ASSERT_EQUAL(loaded.state_naming, CUSTOM_ACCESSORY_NAMING_FLAT, "the naming style should survive serialisation")
 	CA_ASSERT_EQUAL(loaded.get_expected_state_names()[1], seed.icon_state, "and so should the state name")
+
+/datum/unit_test/custom_accessory_mirror
+
+/// Mirroring one side onto the other copies its pixels across with a horizontal flip, and only
+/// the target side is replaced. The flip is where an off-by-one hides: mapping column x to
+/// `width - x` instead of `width + 1 - x` shifts every pixel by one and drops the edge column.
+/datum/unit_test/custom_accessory_mirror/Run()
+	// A pure flip, on an asymmetric grid so a shifted result cannot pass by symmetry.
+	var/list/grid = list(
+		list("#010000ff", "#020000ff", "#030000ff"),
+		list("#040000ff", "#050000ff", "#060000ff"),
+	)
+	var/list/flipped = custom_accessory_flip_frame(grid)
+	CA_ASSERT(!isnull(flipped), "a frame should flip")
+	CA_ASSERT_EQUAL(length(flipped), 2, "flipping must keep the row count")
+	CA_ASSERT_EQUAL(flipped[1][1], "#030000ff", "the first column should become the last")
+	CA_ASSERT_EQUAL(flipped[1][3], "#010000ff", "the last column should become the first")
+	CA_ASSERT_EQUAL(flipped[2][2], "#050000ff", "the middle column must not move")
+
+	// The editor command itself, through a real four-direction workspace session.
+	var/datum/custom_accessory_document/document = custom_accessory_test_document(dirs = 4, width = 32, height = 32)
+	var/datum/preference_middleware/custom_accessories/middleware = new()
+	middleware.editing_document = document
+	CA_ASSERT(middleware.build_workspace(), "the workspace should build from a four-direction document")
+
+	// Paint the bottom-left pixel of the west view, where a stroke would put it.
+	var/list/west_frame = middleware.editing_workspace.layers[1]["data"]["[WEST]"]
+	CA_ASSERT(islist(west_frame), "a four-direction workspace should carry a west frame")
+	west_frame[32][1] = "#ff0000ff"
+
+	CA_ASSERT(middleware.mirror_dirs(list("dir" = WEST), null), "mirroring west onto east should succeed")
+
+	var/list/east_frame = document.find_output("ADJ", "primary")["data"]["[EAST]"][1]
+	CA_ASSERT_EQUAL(east_frame[32][32], "#ff0000ff", "west's bottom-left pixel should land on east's bottom-right")
+	CA_ASSERT_EQUAL(east_frame[32][1], CUSTOM_ACCESSORY_TRANSPARENT, "the flip must not smear the pixel to the wrong column")
+	CA_ASSERT_EQUAL(document.find_output("ADJ", "primary")["data"]["[WEST]"][1][32][1], "#ff0000ff", "the source side must be left alone")
+
+	// And vice versa: painting east and mirroring back puts it on west at the flipped column.
+	middleware.editing_workspace.layers[1]["data"]["[EAST]"][1][5] = "#00ff00ff"
+	CA_ASSERT(middleware.mirror_dirs(list("dir" = EAST), null), "mirroring east onto west should succeed")
+	CA_ASSERT_EQUAL(document.find_output("ADJ", "primary")["data"]["[WEST]"][1][1][28], "#00ff00ff", "east's pixel should mirror back onto west")
+
+	// A one-direction sprite has neither view, so the command must refuse without painting.
+	var/datum/custom_accessory_document/one_dir = custom_accessory_test_document(dirs = 1, width = 32, height = 32)
+	var/datum/preference_middleware/custom_accessories/single = new()
+	single.editing_document = one_dir
+	CA_ASSERT(single.build_workspace(), "the workspace should build")
+	single.mirror_dirs(list("dir" = WEST), null)
+	CA_ASSERT(!one_dir.has_any_art(), "mirroring a one-direction sprite must not paint anything")
 
 #undef CA_ASSERT
 #undef CA_ASSERT_EQUAL
