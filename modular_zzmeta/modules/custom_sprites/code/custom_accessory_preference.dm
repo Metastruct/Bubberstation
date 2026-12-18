@@ -348,7 +348,7 @@ GLOBAL_DATUM_INIT(custom_accessory_name_bad_chars, /regex, regex("\[<>&\"']", "g
 /// Surface a failure to the player rather than silently doing nothing.
 /datum/preference_middleware/custom_accessories/proc/set_feedback(message)
 	feedback = message
-	return FALSE
+	return TRUE
 
 /// Every customisable feature, with the current selection and the player's own variants.
 /// This is what the "Sprites" preferences page lists; it never loads pixel data.
