@@ -65,7 +65,15 @@
 /obj/item/bodypart/head/proc/get_base_facial_hair_overlays(dropped)
 	PRIVATE_PROC(TRUE)
 	. = list()
-	var/datum/sprite_accessory/facial_hair/sprite_accessory = SSaccessories.facial_hairstyles_list[facial_hairstyle]
+	// META EDIT - CHANGE - START - CUSTOM_ACCESSORY_ACCESSORIES
+	// ORIGINAL: var/datum/sprite_accessory/facial_hair/sprite_accessory = SSaccessories.facial_hairstyles_list[facial_hairstyle]
+	// A player-authored style is not in the stock list, so resolve its marker instead.
+	var/datum/sprite_accessory/facial_hair/sprite_accessory
+	if(is_custom_accessory_name(facial_hairstyle))
+		sprite_accessory = resolve_custom_accessory_for_dna(owner?.dna, "facial_hair", facial_hairstyle)
+	else
+		sprite_accessory = SSaccessories.facial_hairstyles_list[facial_hairstyle]
+	// META EDIT - CHANGE - END - CUSTOM_ACCESSORY_ACCESSORIES
 	if(!sprite_accessory || sprite_accessory.icon_state == SPRITE_ACCESSORY_NONE)
 		return .
 
@@ -115,7 +123,15 @@
 /obj/item/bodypart/head/proc/get_base_hair_overlays(dropped)
 	PRIVATE_PROC(TRUE)
 	. = list()
-	var/datum/sprite_accessory/hair/hair_sprite_accessory = SSaccessories.hairstyles_list[hairstyle]
+	// META EDIT - CHANGE - START - CUSTOM_ACCESSORY_ACCESSORIES
+	// ORIGINAL: var/datum/sprite_accessory/hair/hair_sprite_accessory = SSaccessories.hairstyles_list[hairstyle]
+	// A player-authored style is not in the stock list, so resolve its marker instead.
+	var/datum/sprite_accessory/hair/hair_sprite_accessory
+	if(is_custom_accessory_name(hairstyle))
+		hair_sprite_accessory = resolve_custom_accessory_for_dna(owner?.dna, "hair", hairstyle)
+	else
+		hair_sprite_accessory = SSaccessories.hairstyles_list[hairstyle]
+	// META EDIT - CHANGE - END - CUSTOM_ACCESSORY_ACCESSORIES
 	if(!hair_sprite_accessory || hair_sprite_accessory.icon_state == SPRITE_ACCESSORY_NONE)
 		return .
 

@@ -51,5 +51,11 @@
 /proc/is_factual_sprite_accessory(mutant_part, part_name)
 	if(!mutant_part || !part_name)
 		return FALSE
+	// META EDIT - ADDITION - START - CUSTOM_ACCESSORY_ACCESSORIES
+	// Player-authored variants are never in the stock lists, but they are always real art, so
+	// the colour/emissive pickers must stay available while one is selected.
+	if(is_custom_accessory_name(part_name))
+		return TRUE
+	// META EDIT - ADDITION - END - CUSTOM_ACCESSORY_ACCESSORIES
 	var/datum/sprite_accessory/accessory = SSaccessories.sprite_accessories[mutant_part]?[part_name]
 	return accessory?.factual

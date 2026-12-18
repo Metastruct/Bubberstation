@@ -122,7 +122,9 @@ export type Marking = {
 };
 
 export type MarkingData = {
-  marking_choices: string[];
+  // Array of `string | { displayText, value }` - see tgui-core's Dropdown, which relies on
+  // `findIndex` and so cannot take a record.
+  marking_choices: (string | { displayText: string; value: string })[];
   markings_list: Marking[];
 };
 
@@ -179,6 +181,14 @@ export enum GamePreferencesSelectedPage {
   Settings,
   Keybindings,
 }
+
+// META EDIT - ADDITION - START - CUSTOM_ACCESSORY_ACCESSORIES
+import type {
+  CustomAccessoryEditorData,
+  CustomAccessoryFeature,
+  CustomAccessoryLimits,
+} from './customAccessories';
+// META EDIT - ADDITION - END - CUSTOM_ACCESSORY_ACCESSORIES
 
 export const createSetPreference =
   (act: typeof sendAct, preference: string) => (value: unknown) => {
@@ -279,6 +289,13 @@ export type PreferencesMenuData = {
   name_to_use: string;
 
   window: PrefsWindow;
+
+  // META EDIT - ADDITION - START - CUSTOM_ACCESSORY_ACCESSORIES
+  custom_accessory_features?: CustomAccessoryFeature[];
+  custom_accessory_limits?: CustomAccessoryLimits;
+  custom_accessory_editor?: CustomAccessoryEditorData | null;
+  custom_accessory_message?: string | null;
+  // META EDIT - ADDITION - END - CUSTOM_ACCESSORY_ACCESSORIES
 };
 
 export type ServerData = {

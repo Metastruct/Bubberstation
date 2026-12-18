@@ -14,6 +14,7 @@ import {
   onSelectServerColorAtom,
   previewDataAtom,
   previewLayerAtom,
+  previousToolAtom,
   tools,
 } from './atoms';
 import {
@@ -42,6 +43,7 @@ import type { Tool } from './Types/Tool';
 import {
   type IncludeOrOmitEntireType,
   type SpriteData,
+  type SpriteEditorToolCancelContext,
   SpriteEditorToolFlags,
 } from './Types/types';
 
@@ -218,7 +220,28 @@ export namespace SpriteEditor {
       <BasePalette
         colors={parsedServerColors ?? colors}
         selectedColor={currentColor}
-        onClickColor={setCurrentColor}
+        // META EDIT - CHANGE - START - CUSTOM_ACCESSORY_ACCESSORIES
+        // ORIGINAL: onClickColor={setCurrentColor}
+        // Right-clicking a swatch removes it, matching the delete-key behaviour.
+        onClickColor={(color, rightClick) => {
+          if (!rightClick) {
+            setCurrentColor(color);
+            return;
+          }
+          const palette = parsedServerColors ?? colors;
+          const index = palette.findIndex((entry) =>
+            colorsAreEqual(entry, color),
+          );
+          if (index === -1) {
+            return;
+          }
+          if (onRemoveServerColor) {
+            act(onRemoveServerColor, { index: index + 1 });
+          } else {
+            setColors((current) => current.toSpliced(index, 1));
+          }
+        }}
+        // META EDIT - CHANGE - END - CUSTOM_ACCESSORY_ACCESSORIES
         onClickAddColor={() => {
           if (onAddServerColor) {
             act(onAddServerColor, { color: colorToHexString(currentColor) });
@@ -297,6 +320,8 @@ export namespace SpriteEditor {
     const selectedLayer = useAtomValue(layerAtom);
     const [previewLayer, setPreviewLayer] = useAtom(previewLayerAtom);
     const [previewData, setPreviewData] = useAtom(previewDataAtom);
+    const setCurrentTool = useSetAtom(currentToolAtom);
+    const previousTool = useAtomValue(previousToolAtom);
     const toolContext = {
       currentColor,
       setCurrentColor,
@@ -304,6 +329,11 @@ export namespace SpriteEditor {
       selectedLayer,
       setPreviewLayer,
       setPreviewData,
+      // META EDIT - ADDITION - START - CUSTOM_ACCESSORY_ACCESSORIES
+      setTool: (tool: Tool, cancelContext: SpriteEditorToolCancelContext) =>
+        setCurrentTool(tool, cancelContext ?? { setPreviewLayer, setPreviewData }),
+      previousTool,
+      // META EDIT - ADDITION - END - CUSTOM_ACCESSORY_ACCESSORIES
     };
     useEffect(() => {
       if (disabled) {

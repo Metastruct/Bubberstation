@@ -24,5 +24,14 @@ export class Eyedropper extends Tool {
         getDataPixel(data, selectedLayer, selectedDir, px, py),
       ),
     );
+    // META EDIT - ADDITION - START - CUSTOM_ACCESSORY_ACCESSORIES
+    // Picking a colour is a one-off action: go back to the tool that was in use.
+    if (context.previousTool && context.setTool) {
+      context.setTool(context.previousTool, {
+        setPreviewLayer: context.setPreviewLayer,
+        setPreviewData: context.setPreviewData,
+      });
+    }
+    // META EDIT - ADDITION - END - CUSTOM_ACCESSORY_ACCESSORIES
   }
 }

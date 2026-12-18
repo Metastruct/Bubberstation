@@ -1358,20 +1358,32 @@
 	if(is_dimorphic) // Does this type of limb have sexual dimorphism?
 		used_state = "[limb_id]_[body_zone]_[limb_gender]"
 
+	// META EDIT - ADDITION - START - CUSTOM_ACCESSORY_BODYPARTS
+	// A player-drawn bodypart replaces this one image outright. The limb's own `limb_id` and icon
+	// are deliberately left alone: they still drive the aux (hand/foot) image below, the husk and
+	// emissive passes, and the icon cache key, all of which must keep behaving exactly as before.
+	// Only the base image swaps.
+	var/icon/aux_icon = used_icon
+	var/datum/sprite_accessory/custom_bodypart = custom_bodypart_appearance_datum(owner, body_zone)
+	if(!isnull(custom_bodypart?.custom_baked_icon))
+		used_icon = custom_bodypart.custom_baked_icon
+		used_state = custom_bodypart_appearance_state(body_zone, is_dimorphic, limb_gender)
+	// META EDIT - ADDITION - END - CUSTOM_ACCESSORY_BODYPARTS
+
 	var/image/limb = image(used_icon, used_state, -BODYPARTS_LAYER, dir = image_dir)
 	var/image/aux = null
 
-	// META EDIT - ADDITION - START - HEAD_SHAPE_POSITION_FIX
+	// META EDIT - ADDITION - START - BODYPART_APPEARANCE_POSITION_FIX
 	// Serpentid's head is unusually positioned relative to a standard head. Normally invisible
-	// since the rest of their body is offset to match, but the Head Shape preference can put
-	// their head on an otherwise-normal body (chest limb_id won't match), where the mismatch
-	// becomes visible. Only fires for that mismatch; a real Serpentid's own head (chest limb_id
-	// matches) is untouched.
+	// since the rest of their body is offset to match, but Bodypart Appearance can put their head
+	// on an otherwise-normal body (chest limb_id won't match), where the mismatch becomes
+	// visible. Only fires for that mismatch; a real Serpentid's own head (chest limb_id matches)
+	// is untouched.
 	if(body_zone == BODY_ZONE_HEAD && owner && limb_id == SPECIES_GAS)
 		var/obj/item/bodypart/chest/owner_chest = owner.get_bodypart(BODY_ZONE_CHEST)
 		if(owner_chest && owner_chest.limb_id != limb_id)
 			limb.pixel_z -= 8
-	// META EDIT - ADDITION - END
+	// META EDIT - ADDITION - END - BODYPART_APPEARANCE_POSITION_FIX
 
 	// BUBBER EDIT ADDITION - per-limb alpha. While worn the chosen alpha is used verbatim (0 = invisible),
 	// while dropped it is floored so the limb stays visible and pickup-able on the ground.
@@ -1384,7 +1396,13 @@
 	. += limb
 
 	if(aux_zone) //Hand shit
-		aux = image(limb.icon, "[limb_id]_[aux_zone]", -aux_layer, dir = image_dir)
+		// META EDIT - CHANGE - START - CUSTOM_ACCESSORY_BODYPARTS
+		// ORIGINAL: aux = image(limb.icon, "[limb_id]_[aux_zone]", -aux_layer, dir = image_dir)
+		// A player-drawn arm bakes one image for the arm, not for the hand hanging off it, so the aux
+		// image must keep coming from the limb's own icon - reading it off the custom icon would ask
+		// for a state that does not exist and silently delete the hand.
+		aux = image(aux_icon, "[limb_id]_[aux_zone]", -aux_layer, dir = image_dir)
+		// META EDIT - CHANGE - END - CUSTOM_ACCESSORY_BODYPARTS
 		aux.alpha = used_alpha // BUBBER EDIT ADDITION - per-limb alpha
 		. += aux
 
@@ -1458,21 +1476,39 @@
 	if(!(bodypart_flags & BODYPART_PSEUDOPART) && (!(bodyshape & BODYSHAPE_TAUR)) && !isnull(owner)) // taur legs never ever render
 		for(var/key in markings) // Cycle through all of our currently selected markings.
 			var/datum/body_marking/body_marking = GLOB.body_markings[key]
-			if (!body_marking) // Edge case prevention.
+			// META EDIT - ADDITION - START - CUSTOM_ACCESSORY_MARKINGS
+			// A player-authored marking is a `custom:<key>` marker rather than a name in the global
+			// marking list, so it is resolved from DNA instead. Its icon and state are baked: state
+			// `[zone]_[gender]`, the same plan a bodypart uses.
+			var/icon/custom_marking_icon
+			var/custom_marking_state
+			if(!body_marking && is_custom_accessory_name(key))
+				var/datum/sprite_accessory/custom_marking = custom_marking_appearance_datum(owner, body_zone, key)
+				custom_marking_icon = custom_marking?.custom_baked_icon
+				custom_marking_state = custom_marking ? custom_bodypart_appearance_state(body_zone, is_dimorphic, limb_gender) : null
+			// META EDIT - ADDITION - END - CUSTOM_ACCESSORY_MARKINGS
+			if (!body_marking && isnull(custom_marking_icon)) // Edge case prevention.
 				continue
 
 			var/render_limb_string = limb_id == "digitigrade" ? ("digitigrade_1_" + body_zone) : body_zone // I am not sure why there are _1 and _2 versions of digi, so, it's staying like this.
 
 			var/gender_modifier = ""
 			if(body_zone == BODY_ZONE_CHEST) // Chest markings have male and female versions.
-				if(body_marking.gendered)
+				// A custom marking bakes both genders, so it takes the same modifier as a gendered one.
+				if(body_marking?.gendered || !isnull(custom_marking_icon))
 					gender_modifier = is_dimorphic ? "_[limb_gender]" : "_m"
 
 			var/mutable_appearance/accessory_overlay
 			var/mutable_appearance/emissive
-			accessory_overlay = mutable_appearance(body_marking.icon, "[body_marking.icon_state]_[render_limb_string][gender_modifier]", -BODYPARTS_LAYER)
+			// META EDIT - CHANGE - START - CUSTOM_ACCESSORY_MARKINGS
+			// ORIGINAL: accessory_overlay = mutable_appearance(body_marking.icon, "[body_marking.icon_state]_[render_limb_string][gender_modifier]", -BODYPARTS_LAYER)
+			accessory_overlay = isnull(custom_marking_icon) ? mutable_appearance(body_marking.icon, "[body_marking.icon_state]_[render_limb_string][gender_modifier]", -BODYPARTS_LAYER) : mutable_appearance(custom_marking_icon, custom_marking_state, -BODYPARTS_LAYER)
+			// META EDIT - CHANGE - END - CUSTOM_ACCESSORY_MARKINGS
 			// META EDIT - ADDITION - START - TESHARI_MARKING_OFFSET
-			if(limb_id == SPECIES_TESHARI && copytext(body_marking.icon_state, 1, 8) != "teshari")
+			// META EDIT - CHANGE - START - CUSTOM_ACCESSORY_MARKINGS
+			// ORIGINAL: if(limb_id == SPECIES_TESHARI && copytext(body_marking.icon_state, 1, 8) != "teshari")
+			// A custom marking has no `body_marking` datum, so the name test has to be skipped for it.
+			if(limb_id == SPECIES_TESHARI && (isnull(body_marking) || copytext(body_marking.icon_state, 1, 8) != "teshari"))
 				if(body_zone == BODY_ZONE_HEAD)
 					accessory_overlay.pixel_z -= 5
 					// same transform as teshari hair (see teshari_bodyparts.dm)
@@ -1493,18 +1529,35 @@
 				. += emissive
 
 		if(aux_zone)
+			// META EDIT - CHANGE - START - CUSTOM_ACCESSORY_MARKINGS
+			// ORIGINAL: for(var/key in aux_zone_markings)
+			// Hand markings are drawn from their own loop, so a player-authored hand marking is resolved
+			// here as well or it would simply never appear (the 58 hand markings would be uncustomisable).
 			for(var/key in aux_zone_markings)
 				var/datum/body_marking/body_marking = GLOB.body_markings[key]
-				if (!body_marking) // Edge case prevention.
+				// META EDIT - ADDITION - START - CUSTOM_ACCESSORY_MARKINGS
+				var/icon/custom_marking_icon
+				var/custom_marking_state
+				if(!body_marking && is_custom_accessory_name(key))
+					var/datum/sprite_accessory/custom_marking = custom_marking_appearance_datum(owner, aux_zone, key)
+					custom_marking_icon = custom_marking?.custom_baked_icon
+					custom_marking_state = custom_marking ? custom_bodypart_appearance_state(aux_zone, FALSE, "m") : null
+				if (!body_marking && isnull(custom_marking_icon)) // Edge case prevention.
 					continue
+				// META EDIT - ADDITION - END - CUSTOM_ACCESSORY_MARKINGS
 
 				var/render_limb_string = aux_zone
 
 				var/mutable_appearance/emissive
 				var/mutable_appearance/accessory_overlay
-				accessory_overlay = mutable_appearance(body_marking.icon, "[body_marking.icon_state]_[render_limb_string]", -aux_layer)
-				// META EDIT - ADDITION - START - TESHARI_MARKING_OFFSET
-				if(limb_id == SPECIES_TESHARI && copytext(body_marking.icon_state, 1, 8) != "teshari")
+				// META EDIT - CHANGE - START - CUSTOM_ACCESSORY_MARKINGS
+				// ORIGINAL: accessory_overlay = mutable_appearance(body_marking.icon, "[body_marking.icon_state]_[render_limb_string]", -aux_layer)
+				accessory_overlay = isnull(custom_marking_icon) ? mutable_appearance(body_marking.icon, "[body_marking.icon_state]_[render_limb_string]", -aux_layer) : mutable_appearance(custom_marking_icon, custom_marking_state, -aux_layer)
+				// META EDIT - CHANGE - END - CUSTOM_ACCESSORY_MARKINGS
+				// META EDIT - CHANGE - START - CUSTOM_ACCESSORY_MARKINGS
+				// ORIGINAL: if(limb_id == SPECIES_TESHARI && copytext(body_marking.icon_state, 1, 8) != "teshari")
+				// A custom marking has no datum, so the name test is skipped for it.
+				if(limb_id == SPECIES_TESHARI && (isnull(body_marking) || copytext(body_marking.icon_state, 1, 8) != "teshari"))
 					accessory_overlay.pixel_z -= 5
 				// META EDIT - ADDITION - END
 				accessory_overlay.alpha = markings_alpha

@@ -549,6 +549,21 @@ GLOBAL_LIST_EMPTY(preferences_datums)
 	appearance = canvas.appearance
 	// BUBBER EDIT END
 
+// META EDIT - ADDITION - START - CUSTOM_ACCESSORY_ACCESSORIES
+/// Re-flatten the already-built body into the preview without re-applying preferences.
+///
+/// The preview is a flattened snapshot taken at the end of update_body(), so changing the body
+/// afterwards is invisible. This lets a caller tweak the body's appearance (for example, to show
+/// unsaved sprite-editor work) and have it actually appear.
+/atom/movable/screen/map_view/char_preview/proc/refresh_flattened_appearance()
+	if(isnull(canvas) || isnull(body))
+		return FALSE
+	canvas.cut_overlays()
+	canvas.add_overlay(body.appearance)
+	appearance = canvas.appearance
+	return TRUE
+// META EDIT - ADDITION - END - CUSTOM_ACCESSORY_ACCESSORIES
+
 /atom/movable/screen/map_view/char_preview/proc/create_body()
 	QDEL_NULL(body)
 
@@ -702,6 +717,14 @@ GLOBAL_LIST_EMPTY(preferences_datums)
 /// Applies the given preferences to a human mob.
 /datum/preferences/proc/apply_prefs_to(mob/living/carbon/human/character, icon_updates = TRUE, list/do_not_apply, visuals_only = FALSE)  // SKYRAT EDIT - Customization - ORIGINAL: /datum/preferences/proc/apply_prefs_to(mob/living/carbon/human/character, icon_updates = TRUE)
 	character.dna.features = MANDATORY_FEATURE_LIST //SKYRAT EDIT CHANGE - We need to instansiate the list with the basic features.
+
+	// META EDIT - ADDITION - START - CUSTOM_ACCESSORY_ACCESSORIES
+	// Record who authored this DNA's custom variants. This MUST happen before the preference loop:
+	// mutant-part preferences are PRIORITY_DEFAULT and the species preference is PRIORITY_SPECIES,
+	// and it is the species pass that regenerates organs. Organ creation resolves custom variants,
+	// so without the owner already on the DNA it resolves to nothing and the part renders invisible.
+	character.dna.custom_accessory_owner = src.parent?.ckey
+	// META EDIT - ADDITION - END - CUSTOM_ACCESSORY_ACCESSORIES
 
 	for (var/datum/preference/preference as anything in get_preferences_in_priority_order())
 		if (preference.savefile_identifier != PREFERENCE_CHARACTER)

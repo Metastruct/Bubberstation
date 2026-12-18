@@ -14,6 +14,10 @@ import { LoadoutPage } from './loadout';
 import { MainPage } from './MainPage';
 import { QuirkPersonalityPage } from './QuirksPage';
 import { SpeciesPage } from './SpeciesPage';
+// META EDIT - ADDITION - START - CUSTOM_ACCESSORY_ACCESSORIES
+import { SpriteAccessoryEditor } from '../SpriteAccessoryEditor';
+import { SpritesPage } from '../SpritesPage';
+// META EDIT - ADDITION - END - CUSTOM_ACCESSORY_ACCESSORIES
 
 enum Page {
   Antags,
@@ -26,6 +30,9 @@ enum Page {
   Limbs,
   Languages,
   // BUBBER EDIT ADDITION END
+  // META EDIT - ADDITION - START - CUSTOM_ACCESSORY_ACCESSORIES
+  Sprites,
+  // META EDIT - ADDITION - END - CUSTOM_ACCESSORY_ACCESSORIES
 }
 
 type ProfileProps = {
@@ -117,6 +124,12 @@ export function CharacterPreferenceWindow(props) {
       break;
     // BUBBER EDIT ADDITION END
 
+    // META EDIT - ADDITION - START - CUSTOM_ACCESSORY_ACCESSORIES
+    case Page.Sprites:
+      pageContents = <SpritesPage />;
+      break;
+    // META EDIT - ADDITION - END - CUSTOM_ACCESSORY_ACCESSORIES
+
     case Page.Quirks:
       pageContents = <QuirkPersonalityPage />;
       break;
@@ -128,6 +141,19 @@ export function CharacterPreferenceWindow(props) {
     default:
       exhaustiveCheck(currentPage);
   }
+
+  // META EDIT - ADDITION - START - CUSTOM_ACCESSORY_ACCESSORIES
+  // The editor is reachable from every feature row (see CustomAccessoryEditButton), not just the
+  // Sprites page, so it replaces the page body here rather than inside any one page.
+  if (data.custom_accessory_editor) {
+    pageContents = (
+      <SpriteAccessoryEditor
+        editor={data.custom_accessory_editor}
+        previewId={data.character_preview_view}
+      />
+    );
+  }
+  // META EDIT - ADDITION - END - CUSTOM_ACCESSORY_ACCESSORIES
 
   return (
     <Stack vertical fill>
@@ -231,6 +257,18 @@ export function CharacterPreferenceWindow(props) {
             </PageButton>
           </Stack.Item>
           {/* BUBBER EDIT ADDITION END */}
+
+          {/* META EDIT - ADDITION - START - CUSTOM_ACCESSORY_ACCESSORIES */}
+          <Stack.Item grow>
+            <PageButton
+              currentPage={currentPage}
+              page={Page.Sprites}
+              setPage={setCurrentPage}
+            >
+              Sprites
+            </PageButton>
+          </Stack.Item>
+          {/* META EDIT - ADDITION - END - CUSTOM_ACCESSORY_ACCESSORIES */}
 
           <Stack.Item grow>
             <PageButton

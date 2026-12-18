@@ -1,4 +1,7 @@
 import type { Dispatch, SetStateAction } from 'react';
+// META EDIT - ADDITION - START - CUSTOM_ACCESSORY_ACCESSORIES
+import type { Tool } from './Tool';
+// META EDIT - ADDITION - END - CUSTOM_ACCESSORY_ACCESSORIES
 import type { Box } from 'tgui-core/components';
 import type { BooleanLike } from 'tgui-core/react';
 
@@ -126,6 +129,12 @@ export type SpriteEditorToolContext = {
   selectedLayer: number;
   setPreviewLayer: Dispatch<SetStateAction<number | undefined>>;
   setPreviewData: Dispatch<SetStateAction<StringLayer | undefined>>;
+  // META EDIT - ADDITION - START - CUSTOM_ACCESSORY_ACCESSORIES
+  /// Switch tools mid-stroke, used by momentary tools like the eyedropper.
+  setTool?: (tool: Tool, cancelContext: SpriteEditorToolCancelContext) => void;
+  /// The tool that was active before the current one.
+  previousTool?: Tool;
+  // META EDIT - ADDITION - END - CUSTOM_ACCESSORY_ACCESSORIES
 };
 
 export type SpriteEditorToolCancelContext = Pick<

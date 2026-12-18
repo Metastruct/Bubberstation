@@ -359,7 +359,16 @@ export const ColorPicker = (props: ColorPickerProps) => {
     v,
     a = 1,
   } = asBothSpaces(color ?? initialColor);
-  const alpha = colorMode === SpriteEditorColorMode.Rgba;
+  // META EDIT - CHANGE - START - CUSTOM_ACCESSORY_ACCESSORIES
+  // ORIGINAL: const alpha = colorMode === SpriteEditorColorMode.Rgba;
+  // Greyscale parts are tinted by the game but their pixels are still real #rrggbbaa values, so
+  // they need the opacity control too - without it the editor could only ever paint fully opaque
+  // pixels, and a semi-transparent highlight or shadow was impossible to author. RGB mode stays
+  // alpha-free on purpose: it is the mode that exists to forbid transparency.
+  const alpha =
+    colorMode === SpriteEditorColorMode.Rgba ||
+    colorMode === SpriteEditorColorMode.Greyscale;
+  // META EDIT - CHANGE - END - CUSTOM_ACCESSORY_ACCESSORIES
   switch (colorMode) {
     case SpriteEditorColorMode.Rgba:
     case SpriteEditorColorMode.Rgb:
@@ -551,26 +560,59 @@ export const ColorPicker = (props: ColorPickerProps) => {
         </Section>
       );
     case SpriteEditorColorMode.Greyscale:
+      // META EDIT - CHANGE - START - CUSTOM_ACCESSORY_ACCESSORIES
+      // ORIGINAL:
+      //   markerColor={hsva2hslString({ h, s, v, a: 1 })}
+      //   backgroundImage={`linear-gradient(to right, ${hsva2hslString({ h, s, v: 0 })}, ...)`}
+      //   value={v} max={100} unit="%" (no numberInputFormat)
+      //   setColor({ h, s, v: value, a })
+      // A 0..1 value against max={100} put the handle at the far left and emitted v values of
+      // 0..100 (HSV v is 0..1); the retained saturation also tinted the slider with whatever
+      // colour was selected before. Greyscale must be a plain black-to-white ramp with s
+      // pinned to 0, and the readout rounded like the colour-mode sliders.
+      // The greyscale value as a byte, shared by the V and A rows below (their markers and ramps
+      // are both built from it).
+      const grey = Math.round(v * 255);
       return (
         <Section {...rest}>
           <LabeledList>
             <LabeledList.Item verticalAlign="middle" label="V">
               <PickerComponentRow
-                markerColor={hsva2hslString({ h, s, v, a: 1 })}
+                markerColor={`rgb(${grey}, ${grey}, ${grey})`}
                 whiteMarkerBorder={v < 0.5}
-                backgroundImage={`linear-gradient(to right, ${hsva2hslString({ h, s, v: 0 })}, ${hsva2hslString({ h, s, v: 1 })})`}
+                backgroundImage="linear-gradient(to right, rgb(0, 0, 0), rgb(255, 255, 255))"
                 value={v}
-                max={100}
+                max={1}
+                numberInputMultiplier={100}
                 unit="%"
-                onDrag={(value) => setColor({ h, s, v: value, a })}
+                numberInputFormat={(value) => `${Math.round(value * 10) / 10}`}
+                onDrag={(value) => setColor({ h: 0, s: 0, v: value, a })}
                 onRelease={(value) => {
                   setColor(null);
-                  onSelectColor({ h, s, v: value, a });
+                  onSelectColor({ h: 0, s: 0, v: value, a });
+                }}
+              />
+            </LabeledList.Item>
+            <LabeledList.Divider />
+            <LabeledList.Item verticalAlign="middle" label="A">
+              <PickerComponentRow
+                markerColor={`rgba(${grey}, ${grey}, ${grey}, ${a})`}
+                whiteMarkerBorder={a < 0.5}
+                backgroundImage={`linear-gradient(to right, rgba(${grey}, ${grey}, ${grey}, 0), rgba(${grey}, ${grey}, ${grey}, 1)), url('tgui/assets/transparency_checkerboard.svg')`}
+                value={a}
+                max={1}
+                numberInputMultiplier={255}
+                numberInputFormat={(value) => `${Math.round(value)}`}
+                onDrag={(value) => setColor({ h: 0, s: 0, v, a: value })}
+                onRelease={(value) => {
+                  setColor(null);
+                  onSelectColor({ h: 0, s: 0, v, a: value });
                 }}
               />
             </LabeledList.Item>
           </LabeledList>
         </Section>
       );
+      // META EDIT - CHANGE - END - CUSTOM_ACCESSORY_ACCESSORIES
   }
 };
